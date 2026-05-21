@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Code Helper</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-deep: #0a0a0f;
+            --bg-surface: #111118;
+            --bg-elevated: #1a1a24;
+            --bg-input: #14141e;
+            --border: #2a2a3a;
+            --border-focus: #00e5a0;
+            --text-primary: #e8e8f0;
+            --text-secondary: #7a7a8e;
+            --text-muted: #4a4a5e;
+            --accent: #00e5a0;
+            --accent-dim: #00e5a020;
+            --accent-glow: #00e5a040;
+            --danger: #ff4d6a;
+            --user-bubble: #1e1e2e;
+            --ai-bubble: #0d0d14;
+            --font-display: 'Outfit', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        html, body {
+            height: 100%;
+            background: var(--bg-deep);
+            color: var(--text-primary);
+            font-family: var(--font-display);
+            overflow: hidden;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Background grid effect */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(var(--border) 1px, transparent 1px),
+                linear-gradient(90deg, var(--border) 1px, transparent 1px);
+            background-size: 60px 60px;
+            opacity: 0.08;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        body::after {
+            content: '';
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(ellipse at 30% 20%, var(--accent-dim) 0%, transparent 50%),
+                        radial-gradient(ellipse at 70% 80%, #6c3bff10 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Header */
+        .header {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 28px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-surface);
+            backdrop-filter: blur(20px);
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .logo {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent), #00b8d4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--bg-deep);
+            font-family: var(--font-mono);
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .header-title {
+            font-size: 17px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+        }
+
+        .header-title span {
+            color: var(--accent);
+        }
+
+        .header-badge {
+            font-size: 11px;
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+            background: var(--bg-elevated);
+            padding: 4px 10px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+        }
+
+        .status-dot {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+            margin-right: 6px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--accent-glow); }
+            50% { opacity: 0.6; box-shadow: 0 0 0 6px transparent; }
+        }
+
+        /* Chat area */
+        .chat-container {
+            flex: 1;
+            position: relative;
+            z-index: 10;
+            overflow-y: auto;
+            padding: 28px 0;
+            scroll-behavior: smooth;
+        }
+
+        .chat-container::-webkit-scrollbar { width: 4px; }
+        .chat-container::-webkit-scrollbar-track { background: transparent; }
+        .chat-container::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+        .chat-messages {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 0 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Welcome screen */
+        .welcome {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 80px 24px;
+            text-align: center;
+            animation: fadeUp 0.6s ease-out;
+        }
+
+        .welcome-icon {
+            width: 72px;
+            height: 72px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, var(--accent), #00b8d4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            margin-bottom: 24px;
+            box-shadow: 0 0 40px var(--accent-glow), 0 8px 32px #00000060;
+        }
+
+        .welcome h2 {
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            letter-spacing: -0.5px;
+        }
+
+        .welcome p {
+            color: var(--text-secondary);
+            font-size: 15px;
+            max-width: 420px;
+            line-height: 1.6;
+        }
+
+        .quick-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 28px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .quick-action {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 18px;
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-family: var(--font-display);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .quick-action:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-dim);
+            transform: translateY(-1px);
+        }
+
+        /* Messages */
+        .message {
+            display: flex;
+            gap: 14px;
+            animation: fadeUp 0.3s ease-out;
+        }
+
+        .message.user { flex-direction: row-reverse; }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 600;
+            margin-top: 2px;
+        }
+
+        .message.user .message-avatar {
+            background: linear-gradient(135deg, #6c3bff, #a855f7);
+            color: white;
+        }
+
+        .message.assistant .message-avatar {
+            background: linear-gradient(135deg, var(--accent), #00b8d4);
+            color: var(--bg-deep);
+        }
+
+        .message-content {
+            max-width: 640px;
+            padding: 14px 18px;
+            border-radius: 14px;
+            font-size: 14px;
+            line-height: 1.7;
+            letter-spacing: 0.1px;
+            word-break: break-word;
+        }
+
+        .message.user .message-content {
+            background: var(--user-bubble);
+            border: 1px solid var(--border);
+            border-top-right-radius: 4px;
+        }
+
+        .message.assistant .message-content {
+            background: var(--ai-bubble);
+            border: 1px solid var(--border);
+            border-top-left-radius: 4px;
+        }
+
+        .message-content p { margin-bottom: 8px; }
+        .message-content p:last-child { margin-bottom: 0; }
+
+        .message-content strong { color: var(--accent); font-weight: 600; }
+
+        .message-content code {
+            font-family: var(--font-mono);
+            font-size: 12.5px;
+            background: var(--bg-elevated);
+            padding: 2px 7px;
+            border-radius: 5px;
+            border: 1px solid var(--border);
+            color: #f0a5ff;
+        }
+
+        .message-content pre {
+            background: var(--bg-deep);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px 16px;
+            margin: 10px 0;
+            overflow-x: auto;
+            font-family: var(--font-mono);
+            font-size: 12.5px;
+            line-height: 1.6;
+            white-space: pre;
+        }
+
+        .message-content pre code {
+            background: none;
+            border: none;
+            padding: 0;
+            color: var(--text-primary);
+        }
+
+        .message-content ul, .message-content ol {
+            padding-left: 20px;
+            margin: 6px 0;
+        }
+
+        .message-content li {
+            margin-bottom: 4px;
+        }
+
+        /* Typing indicator */
+        .typing-indicator {
+            display: flex;
+            gap: 5px;
+            padding: 6px 0;
+        }
+
+        .typing-indicator span {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+            animation: typingBounce 1.2s ease-in-out infinite;
+        }
+
+        .typing-indicator span:nth-child(2) { animation-delay: 0.15s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.3s; }
+
+        @keyframes typingBounce {
+            0%, 60%, 100% { transform: translateY(0); opacity: 0.3; }
+            30% { transform: translateY(-6px); opacity: 1; }
+        }
+
+        /* Input area */
+        .input-area {
+            position: relative;
+            z-index: 10;
+            border-top: 1px solid var(--border);
+            background: var(--bg-surface);
+            backdrop-filter: blur(20px);
+            padding: 18px 24px;
+        }
+
+        .input-wrapper {
+            max-width: 780px;
+            margin: 0 auto;
+            display: flex;
+            align-items: flex-end;
+            gap: 12px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 6px 6px 6px 18px;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .input-wrapper:focus-within {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-dim);
+        }
+
+        .input-wrapper textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-primary);
+            font-family: var(--font-display);
+            font-size: 14px;
+            line-height: 1.5;
+            resize: none;
+            max-height: 120px;
+            padding: 8px 0;
+        }
+
+        .input-wrapper textarea::placeholder {
+            color: var(--text-muted);
+        }
+
+        .send-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            border: none;
+            background: var(--accent);
+            color: var(--bg-deep);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all 0.2s ease;
+        }
+
+        .send-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 16px var(--accent-glow);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .send-btn svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        .input-hint {
+            text-align: center;
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 10px;
+            font-family: var(--font-mono);
+        }
+
+        /* Responsive */
+        @media (max-width: 640px) {
+            .header { padding: 12px 16px; }
+            .chat-messages { padding: 0 14px; }
+            .message-content { max-width: 85%; }
+            .welcome { padding: 40px 16px; }
+            .welcome h2 { font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <div class="header-left">
+            <div class="logo">&lt;/&gt;</div>
+            <div class="header-title">AI <span>Code Helper</span></div>
+        </div>
+        <div class="header-badge">
+            <span class="status-dot"></span>DeepSeek V2
+        </div>
+    </header>
+
+    <div class="chat-container" id="chatContainer">
+        <div class="chat-messages" id="chatMessages">
+            <div class="welcome" id="welcome">
+                <div class="welcome-icon">&lt;/&gt;</div>
+                <h2>有什么可以帮你的？</h2>
+                <p>我是你的 AI 编程助手，可以帮你解答编程问题、生成代码、查询天气等。</p>
+                <div class="quick-actions">
+                    <button class="quick-action" onclick="sendQuick('帮我写一个Java冒泡排序')">Java 冒泡排序</button>
+                    <button class="quick-action" onclick="sendQuick('北京天气怎么样')">北京天气</button>
+                    <button class="quick-action" onclick="sendQuick('Spring Boot 和 Spring Cloud 的区别？')">Spring 区别</button>
+                    <button class="quick-action" onclick="sendQuick('解释一下 JVM 的内存模型')">JVM 内存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="input-area">
+        <div class="input-wrapper">
+            <textarea id="userInput" rows="1" placeholder="输入你的问题..." onkeydown="handleKey(event)"></textarea>
+            <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="22" y1="2" x2="11" y2="13"></line>
+                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+            </button>
+        </div>
+        <div class="input-hint">Enter 发送 · Shift+Enter 换行 · SSE 流式输出</div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8081/api/ai/chat';
+        const MEMORY_ID = 'user-001';
+        let isLoading = false;
+
+        const chatMessages = document.getElementById('chatMessages');
+        const chatContainer = document.getElementById('chatContainer');
+        const welcome = document.getElementById('welcome');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        // Auto-resize textarea
+        userInput.addEventListener('input', () => {
+            userInput.style.height = 'auto';
+            userInput.style.height = Math.min(userInput.scrollHeight, 120) + 'px';
+        });
+
+        function handleKey(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+
+        function sendQuick(text) {
+            userInput.value = text;
+            sendMessage();
+        }
+
+        function appendMessage(role, content) {
+            if (welcome) welcome.remove();
+
+            const div = document.createElement('div');
+            div.className = `message ${role}`;
+
+            const avatar = role === 'user' ? 'U' : 'AI';
+            div.innerHTML = `
+                <div class="message-avatar">${avatar}</div>
+                <div class="message-content">${content}</div>
+            `;
+            chatMessages.appendChild(div);
+            scrollToBottom();
+            return div;
+        }
+
+        function appendTypingIndicator() {
+            const div = document.createElement('div');
+            div.className = 'message assistant';
+            div.id = 'typing-msg';
+            div.innerHTML = `
+                <div class="message-avatar">AI</div>
+                <div class="message-content">
+                    <div class="typing-indicator">
+                        <span></span><span></span><span></span>
+                    </div>
+                </div>
+            `;
+            chatMessages.appendChild(div);
+            scrollToBottom();
+            return div;
+        }
+
+        function scrollToBottom() {
+            requestAnimationFrame(() => {
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            });
+        }
+
+        // markdown 解析状态，跨 parseMarkdown 调用保持
+        const mdState = { inCodeBlock: false };
+
+        function parseMarkdown(text) {
+            // 1. 预处理：提取完整代码围栏（含开闭 ```），替换为占位符
+            //    这步处理「响应无换行」或「开闭围栏在同一行」的情况
+            let protected_text = text.replace(
+                /^(\s*)```(\w*)\n([\s\S]*?)\n\s*```\s*$/gm,
+                (_, _indent, _lang, code) => '\n\x01CB\x01' + code + '\x01/CB\x01\n'
+            );
+            // 处理闭合围栏独占一行（含 \r）
+            protected_text = protected_text.replace(
+                /^(\s*)```\s*$/gm, '\n\x01CB\x01\x01/CB\x01\n'
+            );
+
+            // 2. 逐行解析（处理有换行的流式场景）
+            const lines = protected_text.split('\n');
+            let result = '';
+
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+
+                if (line.trimStart().startsWith('```')) {
+                    if (mdState.inCodeBlock) {
+                        result += '</code></pre>';
+                        mdState.inCodeBlock = false;
+                    } else {
+                        result += '<pre><code>';
+                        mdState.inCodeBlock = true;
+                    }
+                    continue;
+                }
+
+                if (mdState.inCodeBlock) {
+                    result += escapeHtml(line) + '\n';
+                } else if (line.includes('\x01CB\x01')) {
+                    // 代码块占位符（来自正则提取）
+                    const code = line.replace(/\x01CB\x01/g, '').replace(/\x01\/CB\x01/g, '');
+                    result += '<pre><code>' + escapeHtml(code.trim()) + '</code></pre>';
+                } else if (line.includes('\x01/CB\x01')) {
+                    // 闭合占位符，忽略
+                    continue;
+                } else {
+                    result += applyInlineMarkdown(line) + '\n';
+                }
+            }
+
+            if (mdState.inCodeBlock) {
+                result += '</code></pre>';
+            }
+
+            return result;
+        }
+
+        function applyInlineMarkdown(line) {
+            // 先保护行内代码
+            const inlineCodes = [];
+            let safe = line.replace(/`([^`]+)`/g, (_, code) => {
+                const idx = inlineCodes.length;
+                inlineCodes.push('<code>' + escapeHtml(code) + '</code>');
+                return `\x00${idx}\x00`;
+            });
+
+            safe = safe
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/^### (.+)$/gm, '<strong style="font-size:15px">$1</strong>')
+                .replace(/^## (.+)$/gm, '<strong style="font-size:16px">$1</strong>')
+                .replace(/^# (.+)$/gm, '<strong style="font-size:17px">$1</strong>')
+                .replace(/^- (.+)$/gm, '<li>$1</li>');
+
+            safe = safe.replace(/\x00(\d+)\x00/g, (_, idx) => inlineCodes[parseInt(idx)]);
+
+            return safe;
+        }
+
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text || isLoading) return;
+
+            isLoading = true;
+            sendBtn.disabled = true;
+            userInput.value = '';
+            userInput.style.height = 'auto';
+
+            appendMessage('user', escapeHtml(text));
+
+            const msgDiv = appendMessage('assistant', '');
+            const contentDiv = msgDiv.querySelector('.message-content');
+
+            // Remove typing indicator if present
+            const typing = document.getElementById('typing-msg');
+            if (typing) typing.remove();
+
+            // 每次新对话重置解析状态
+            mdState.inCodeBlock = false;
+
+            let fullResponse = '';
+            let sseBuffer = '';
+
+            try {
+                const url = new URL(API_URL);
+                url.searchParams.set('memoryId', MEMORY_ID);
+                url.searchParams.set('message', text);
+
+                const response = await fetch(url);
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    sseBuffer += decoder.decode(value, { stream: true });
+                    const lines = sseBuffer.split('\n');
+                    sseBuffer = lines.pop(); // keep incomplete line in buffer
+
+                    for (const line of lines) {
+                        if (line.startsWith('data:')) {
+                            const data = line.slice(5);
+                            if (data) {
+                                fullResponse += data;
+                                contentDiv.innerHTML = parseMarkdown(fullResponse);
+                                scrollToBottom();
+                            }
+                        }
+                    }
+                }
+
+                // 流结束后：处理 buffer 中残留数据（最后的 ``` 闭合标记等）
+                if (sseBuffer) {
+                    if (sseBuffer.startsWith('data:')) {
+                        fullResponse += sseBuffer.slice(5);
+                    }
+                    sseBuffer = '';
+                    contentDiv.innerHTML = parseMarkdown(fullResponse);
+                    scrollToBottom();
+                }
+            } catch (err) {
+                contentDiv.innerHTML = `<p style="color:var(--danger)">请求失败: ${escapeHtml(err.message)}</p>`;
+            }
+
+            isLoading = false;
+            sendBtn.disabled = false;
+            userInput.focus();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        userInput.focus();
+    </script>
+</body>
+</html>
